@@ -14,7 +14,8 @@ import {
   type TrackerSchemaInfo,
   type TrackerTypeInfo
 } from '../bridge/trackerBridge'
-import { computeBlockedIds, taskAvailability, urgencyLevel } from '../model/attention'
+import { doBadge, mirrorSettings, pushBadge } from '../badge'
+import { computeBlockedIds, taskAvailability } from '../model/attention'
 import {
   canMoveToQuadrant,
   classify,
@@ -216,12 +217,12 @@ export function MatrixPanel({ host }: PanelHostProps) {
     return { buckets: sorted, unavailable: sortCards(unavailable, settings.sortMode, ctx) }
   }, [visible, ctx, settings.separateUnavailableTasks, settings.sortMode])
 
-  // 거터 배지: 즉시 실행 분면 카드 수. 기한 초과가 있으면 경고색.
+  // 거터 배지: 패널을 닫아도 달려야 해서 백엔드로 보내고, 설정은 시작 때 쓰도록 복사해 둔다.
   useEffect(() => {
-    const doCards = layout.buckets.do
-    const overdue = doCards.some((t) => urgencyLevel(t, ctx) === 'overdue')
-    host.setGutterBadge(doCards.length > 0 ? doCards.length : null, { tone: overdue ? 'warning' : 'default' })
-  }, [layout, ctx, host])
+    mirrorSettings(settings)
+    const { count, overdue } = doBadge(tasks, schema, settings, today)
+    void pushBadge(count, overdue)
+  }, [tasks, schema, settings, today])
 
   // ── 쓰기 ──────────────────────────────────────────────────────────
   const commit = useCallback(
